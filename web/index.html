@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CX-9 — tool-output vault studio</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --dim:#8b949e; --acc:#3fb950; --err:#f85149; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 8px; }
+  h1 { margin:0; font-size:26px; letter-spacing:.5px; } h1 span { color:var(--acc); }
+  header p { color:var(--dim); margin:4px 0 0; max-width:760px; }
+  main { display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:16px 24px 28px; }
+  @media (max-width:900px){ main{grid-template-columns:1fr;} }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  label { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin-bottom:6px; }
+  textarea, input { width:100%; background:#0d1117; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:13px ui-monospace, monospace; }
+  textarea { min-height:300px; resize:vertical; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  button { background:var(--acc); color:#04150a; border:0; border-radius:8px; padding:9px 16px; font-weight:650; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+  pre { white-space:pre-wrap; word-break:break-word; font:13px/1.5 ui-monospace, monospace; margin:0; min-height:300px; }
+  .stat { color:var(--dim); font-size:13px; } .stat b { color:var(--acc); }
+  .hit { border-top:1px solid var(--line); padding:8px 0; font:12.5px ui-monospace, monospace; white-space:pre-wrap; }
+  .hit .meta { color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>CX<span>-9</span></h1>
+  <p>Paste a huge build log, test run or API payload. CX-9 redacts secrets, collapses repeated
+     lines and gives you a small summary that fits a token budget — then lets you search the full
+     text locally. Everything runs in this page; nothing is uploaded.</p>
+</header>
+<main>
+  <section class="panel">
+    <label for="input">Raw tool output</label>
+    <textarea id="input" placeholder="Paste logs, test output or JSON here…"></textarea>
+    <div class="row">
+      <label style="margin:0">Budget (tokens)
+        <input id="budget" type="number" value="300" min="60" max="4000" style="width:90px;display:inline-block;margin-left:6px">
+      </label>
+      <button id="summarize">Summarize</button>
+      <button id="demo" class="ghost">Load demo log</button>
+    </div>
+    <div class="row">
+      <input id="query" placeholder="Search the full text (BM25)…" style="flex:1">
+      <button id="search" class="ghost">Search</button>
+    </div>
+  </section>
+  <section class="panel">
+    <label>Summary for the context window</label>
+    <p class="stat" id="stats">No summary yet.</p>
+    <pre id="output"></pre>
+    <div id="hits"></div>
+  </section>
+</main>
+<script src="/cx9.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  function demoLog() {
+    const lines = [];
+    for (let i = 0; i < 400; i++) lines.push(`2026-12-10T21:05:0${i % 10} INFO request ${i} from 10.0.0.${i % 250} took ${i * 7 % 900}ms`);
+    lines.push('WARN deprecated option "legacy" will be removed in v3');
+    lines.push('ERROR database connection refused at /srv/app/db.js:42');
+    lines.push('ERROR database connection refused at /srv/app/db.js:42');
+    lines.push('ERROR timeout waiting for cache shard 7');
+    lines.push('token=demo-secret-should-be-redacted');
+    lines.push('tests: 118 passed, 2 failed');
+    return lines.join('\n');
+  }
+  function summarize() {
+    const text = $('input').value;
+    if (!text.trim()) { $('stats').textContent = 'Paste something first.'; return; }
+    const s = CX9.summarize(text, { budgetTokens: Number($('budget').value) || 300 });
+    $('output').textContent = s.summary;
+    $('stats').innerHTML = `~${s.rawTokens} → <b>~${s.summaryTokens} tokens</b> (${s.savedPercent}% smaller)` +
+      (s.redactions ? ` · ${s.redactions} secret(s) redacted` : '');
+    $('hits').innerHTML = '';
+  }
+  function search() {
+    const q = $('query').value.trim();
+    if (!q) return;
+    const hits = CX9.searchChunks(CX9.chunkText($('input').value, { lines: 40 }), q, { limit: 5 });
+    $('hits').innerHTML = hits.length
+      ? hits.map((h) => `<div class="hit"><span class="meta">${h.id} · lines ${h.startLine}–${h.endLine} · score ${h.score}</span>\n${h.text.replace(/</g, '&lt;')}</div>`).join('')
+      : '<div class="hit">No hits.</div>';
+  }
+  $('summarize').addEventListener('click', summarize);
+  $('search').addEventListener('click', search);
+  $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+  $('demo').addEventListener('click', () => { $('input').value = demoLog(); summarize(); });
+</script>
+</body>
+</html>
