@@ -1,0 +1,4 @@
+node_modules/
+.cx9/
+*.log
+!examples/*.log

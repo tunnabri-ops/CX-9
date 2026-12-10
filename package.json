@@ -1,0 +1,11 @@
+{
+  "name": "cx-9",
+  "version": "1.0.0",
+  "description": "Keep big tool output out of the AI context window: capture logs/API payloads into a local vault, redact secrets, collapse repeats, BM25-search the full text, print only a budget-fitted summary. CLI, MCP server and web studio. Zero dependencies.",
+  "main": "src/cx9.js",
+  "bin": { "cx9": "src/cli.js", "cx9-mcp": "src/mcp.js" },
+  "scripts": { "test": "node --test", "serve": "node src/cli.js serve" },
+  "keywords": ["ai-agent","context-window","mcp","log-summary","bm25","redaction","zero-dependency"],
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}
